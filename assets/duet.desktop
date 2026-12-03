@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=duet
+GenericName=Controller manager
+Comment=See and change your DualSense controller's lights, triggers and battery
+Exec=duet-gui
+Icon=duet
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=dualsense;ps5;controller;gamepad;playstation;battery;lightbar;
+StartupWMClass=duet
