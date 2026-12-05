@@ -6,6 +6,7 @@ use crate::{
     calibration::{CALIBRATION_REPORT_ID, CALIBRATION_REPORT_LEN, Calibration},
     device::{DeviceInfo, Transport},
     error::{Error, Result},
+    evdev::Evdev,
     hidraw::HidRaw,
     info::{
         FIRMWARE_REPORT_ID, FIRMWARE_REPORT_LEN, FirmwareInfo, PAIRING_REPORT_ID,
@@ -19,7 +20,7 @@ use crate::{
 #[derive(Debug)]
 pub struct Controller {
     device: DeviceInfo,
-    hid: HidRaw,
+    link: Link,
     calibration: Calibration,
     firmware: Option<FirmwareInfo>,
     mac: Option<String>,
@@ -27,8 +28,27 @@ pub struct Controller {
     output_seq: Mutex<u8>,
 }
 
+#[derive(Debug)]
+enum Link {
+    HidRaw(HidRaw),
+    Evdev(Box<Evdev>),
+}
+
 impl Controller {
     pub fn open(device: DeviceInfo) -> Result<Self> {
+        if let (Some(sysfs), Some(mode)) = (&device.sysfs, device.mode) {
+            let evdev = Evdev::open(&device.path, sysfs.clone(), mode)?;
+            return Ok(Self {
+                mac: device.mac.clone(),
+                device,
+                link: Link::Evdev(Box::new(evdev)),
+                calibration: Calibration::default(),
+                firmware: None,
+                output: Mutex::default(),
+                output_seq: Mutex::new(0),
+            });
+        }
+
         let hid = HidRaw::open(&device.path)?;
         let transport = device.transport;
 
@@ -50,7 +70,7 @@ impl Controller {
 
         Ok(Self {
             device,
-            hid,
+            link: Link::HidRaw(hid),
             calibration,
             firmware,
             mac,
@@ -83,14 +103,25 @@ impl Controller {
         self.mac.as_deref()
     }
 
+    pub fn can_rumble(&self) -> bool {
+        match &self.link {
+            Link::HidRaw(_) => true,
+            Link::Evdev(evdev) => evdev.can_rumble(),
+        }
+    }
+
     pub fn output_state(&self) -> OutputState {
         self.output.lock().clone()
     }
 
     pub fn read_input(&self, timeout: Duration) -> Result<Option<InputState>> {
+        let hid = match &self.link {
+            Link::HidRaw(hid) => hid,
+            Link::Evdev(evdev) => return evdev.read_timeout(timeout),
+        };
         let mut buf = [0; MAX_INPUT_REPORT_LEN];
 
-        let Some(len) = self.hid.read_timeout(&mut buf, timeout)? else {
+        let Some(len) = hid.read_timeout(&mut buf, timeout)? else {
             return Ok(None);
         };
 
@@ -102,6 +133,9 @@ impl Controller {
     }
 
     pub fn wait_input(&self, timeout: Duration) -> Result<InputState> {
+        if let Link::Evdev(evdev) = &self.link {
+            return Ok(evdev.snapshot());
+        }
         let deadline = std::time::Instant::now() + timeout;
 
         loop {
@@ -116,6 +150,15 @@ impl Controller {
     }
 
     pub fn apply(&self, changes: &OutputState) -> Result<()> {
+        let hid = match &self.link {
+            Link::HidRaw(hid) => hid,
+            Link::Evdev(evdev) => {
+                return match changes.rumble {
+                    Some(rumble) => evdev.rumble(rumble),
+                    None => Ok(()),
+                };
+            }
+        };
         let rumble_v2 = self
             .firmware
             .as_ref()
@@ -123,7 +166,7 @@ impl Controller {
         let common = changes.encode(rumble_v2);
 
         match self.device.transport {
-            Transport::Usb => self.hid.write(&usb_output_report(&common))?,
+            Transport::Usb => hid.write(&usb_output_report(&common))?,
             Transport::Bluetooth => {
                 let seq = {
                     let mut seq = self.output_seq.lock();
@@ -131,7 +174,7 @@ impl Controller {
                     *seq = (current + 1) & 0x0F;
                     current
                 };
-                self.hid.write(&bt_output_report(&common, seq))?;
+                hid.write(&bt_output_report(&common, seq))?;
             }
         }
 

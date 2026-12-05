@@ -170,7 +170,7 @@ impl Backend {
                 Err(_) => break,
             };
 
-            if last_battery != Some(state.battery) {
+            if state.battery.is_reported() && last_battery != Some(state.battery) {
                 self.on_battery(controller, last_battery, state.battery);
                 last_battery = Some(state.battery);
             }

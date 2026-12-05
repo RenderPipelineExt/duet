@@ -54,15 +54,16 @@ fn run(cli: &Cli) -> Result<(), CliError> {
                 return print_json(&devices);
             }
             if devices.is_empty() {
-                println!("No DualSense controllers connected");
+                println!("No supported controllers connected");
             }
             for device in devices {
                 println!(
-                    "{}  {:<14} {:<9}  {}",
+                    "{}  {:<21} {:<9}  {:<17}  {}",
                     device.path.display(),
                     device.model.to_string(),
                     device.transport.to_string(),
-                    device.mac.as_deref().unwrap_or("-")
+                    device.mac.as_deref().unwrap_or("-"),
+                    device.mode.map(|mode| mode.to_string()).unwrap_or_default()
                 );
             }
         }
@@ -80,7 +81,7 @@ fn run(cli: &Cli) -> Result<(), CliError> {
             if flag.json {
                 return print_json(&battery);
             }
-            println!("{}% {}", battery.percent, battery.state.label());
+            println!("{battery}");
         }
         Command::Watch(flag) => watch(&Controller::open_selected(selector)?, flag.json)?,
         Command::Light { color } => change(
@@ -188,7 +189,7 @@ fn run(cli: &Cli) -> Result<(), CliError> {
             )?
         }
         Command::Mute { state } => {
-            let controller = Controller::open_selected(selector)?;
+            let controller = open_dualsense(selector)?;
             controller.apply(&OutputState {
                 mic_muted: Some(matches!(state, Toggle::On)),
                 ..Default::default()
@@ -230,6 +231,9 @@ fn run(cli: &Cli) -> Result<(), CliError> {
         Command::PowerOff => power::power_off(&Controller::open_selected(selector)?)?,
         Command::Apply => {
             let controller = Controller::open_selected(selector)?;
+            if !controller.device().model.is_dualsense() {
+                return Ok(());
+            }
             controller.apply(&Settings::load()?.to_output())?;
         }
         Command::Config { action } => config(action)?,
@@ -246,7 +250,7 @@ fn change(
     output: OutputState,
     persist: impl FnOnce(&mut Settings),
 ) -> Result<(), CliError> {
-    let controller = Controller::open_selected(cli.device.as_deref())?;
+    let controller = open_dualsense(cli.device.as_deref())?;
     controller.apply(&output)?;
 
     if cli.save {
@@ -256,6 +260,16 @@ fn change(
     }
 
     Ok(())
+}
+
+fn open_dualsense(selector: Option<&str>) -> Result<Controller, CliError> {
+    let controller = Controller::open_selected(selector)?;
+    let model = controller.device().model;
+    if !model.is_dualsense() {
+        return Err(duet_core::Error::DualSenseOnly(model).into());
+    }
+
+    Ok(controller)
 }
 
 fn config(action: &ConfigAction) -> Result<(), CliError> {
@@ -295,7 +309,7 @@ fn watch(controller: &Controller, json: bool) -> Result<(), CliError> {
             continue;
         }
 
-        let frame = render::watch_frame(&state);
+        let frame = render::watch_frame(&state, controller.device().model);
         if previous_lines > 0 {
             write!(stdout, "\x1b[{previous_lines}A")?;
         }

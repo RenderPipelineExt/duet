@@ -3,13 +3,17 @@ use clap_complete::Shell;
 use duet_core::{AudioOutput, LedBrightness, MicLed, Rgb, TriggerEffect};
 
 #[derive(Parser)]
-#[command(name = "duet", version, about = "Manage Sony DualSense controllers")]
+#[command(
+    name = "duet",
+    version,
+    about = "Manage DualSense and 8BitDo controllers"
+)]
 pub struct Cli {
     #[arg(
         short,
         long,
         global = true,
-        help = "Controller to use: hidraw path, hidraw name or MAC address"
+        help = "Controller to use: device path (hidraw or input event), its name or MAC address"
     )]
     pub device: Option<String>,
     #[arg(

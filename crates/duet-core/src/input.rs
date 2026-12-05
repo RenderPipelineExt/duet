@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::Serialize;
 
 use crate::{calibration::Calibration, report::INPUT_PAYLOAD_LEN};
@@ -77,6 +79,7 @@ pub enum ChargingState {
     VoltageOrTemperatureError,
     TemperatureError,
     ChargingError,
+    Unreported,
     Unknown(u8),
 }
 
@@ -188,12 +191,17 @@ impl ChargingState {
             Self::VoltageOrTemperatureError => "Not charging (voltage/temperature)",
             Self::TemperatureError => "Not charging (temperature)",
             Self::ChargingError => "Charging error",
+            Self::Unreported => "Not reported",
             Self::Unknown(_) => "Unknown",
         }
     }
 }
 
 impl Battery {
+    pub fn is_reported(self) -> bool {
+        self.state != ChargingState::Unreported
+    }
+
     fn from_status(status: u8) -> Self {
         let level = status & 0x0F;
         let state = ChargingState::from_nibble(status >> 4);
@@ -205,6 +213,15 @@ impl Battery {
         };
 
         Self { percent, state }
+    }
+}
+
+impl fmt::Display for Battery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.state {
+            ChargingState::Unreported => f.write_str("Not reported in this mode"),
+            state => write!(f, "{}% {}", self.percent, state.label()),
+        }
     }
 }
 

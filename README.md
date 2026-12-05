@@ -2,6 +2,16 @@
 
 Manage Sony DualSense and DualSense Edge controllers on Linux, over USB or Bluetooth.
 
+8BitDo controllers (such as the Ultimate 2C) also work in all three modes: X, D and Switch. They show up in `list`, `info`, `battery`, `watch`, `rumble` and the app. Lights, adaptive triggers, audio, motion and touch need a DualSense.
+
+| Mode   | Linux driver   | Rumble | Battery                  |
+|--------|----------------|--------|--------------------------|
+| X      | `xpad`         | yes    | only if the driver reports it |
+| D      | `hid-generic`  | no     | no                       |
+| Switch | `hid-nintendo` | yes    | yes                      |
+
+In Switch mode the controller presents itself as a Nintendo Switch Pro Controller, so duet lists it as one.
+
 ## Install on Arch
 
 ```sh
@@ -40,7 +50,7 @@ duet config show | set <key> <value> | path | reset
 duet completions fish
 ```
 
-Pick a controller with `--device /dev/hidraw7`, `--device hidraw7` or `--device <mac>`.
+Pick a controller with `--device /dev/hidraw7`, `--device hidraw7`, `--device event21` or `--device <mac>`.
 
 Settings are stored in `~/.config/duet/config.toml`. The app and the command line share this file.
 

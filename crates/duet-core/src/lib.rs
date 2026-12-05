@@ -3,6 +3,7 @@ pub mod config;
 pub mod controller;
 pub mod device;
 pub mod error;
+pub mod evdev;
 pub mod hidraw;
 pub mod info;
 pub mod input;
@@ -13,7 +14,7 @@ pub mod trigger;
 
 pub use config::{Notifications, Settings};
 pub use controller::Controller;
-pub use device::{DeviceInfo, Model, Transport};
+pub use device::{DeviceInfo, GamepadMode, Model, Transport};
 pub use error::{Error, Result};
 pub use info::FirmwareInfo;
 pub use input::{Battery, Buttons, ChargingState, DPad, InputState, Stick, TouchPoint};

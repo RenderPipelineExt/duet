@@ -6,7 +6,7 @@ members = ["crates/duet-core", "crates/duet-cli", "crates/duet-gui"]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "Manage Sony DualSense controllers on Linux"
+description = "Manage Sony DualSense and 8BitDo controllers on Linux"
 
 [workspace.dependencies]
 duet-core = { path = "crates/duet-core" }

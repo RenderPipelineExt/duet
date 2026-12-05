@@ -125,6 +125,7 @@ pub struct ControllerView<'a> {
     pub mic_led: Option<MicLed>,
     pub accent: Color,
     pub edge: bool,
+    pub gamepad: bool,
 }
 
 pub struct MotionGraph<'a> {
@@ -508,6 +509,11 @@ impl ControllerView<'_> {
                 m.stroke(if pressed { self.accent } else { CLEAR_EDGE }, 2.5),
             );
 
+            if self.gamepad {
+                let letter = ["Y", "B", "A", "X"][index];
+                m.label(frame, letter, (cx, cy), 40.0, self.glyph(pressed));
+                continue;
+            }
             let glyph = m.stroke(self.glyph(pressed), 4.5);
             match index {
                 0 => frame.stroke(
@@ -535,6 +541,68 @@ impl ControllerView<'_> {
                 _ => frame.stroke(&m.centered(cx, cy, 30.0, 30.0, 2.0), glyph),
             }
         }
+    }
+
+    fn dualsense_extras(&self, frame: &mut Frame, m: &Mapper, input: &InputState) {
+        let buttons = input.buttons;
+        let pad = Self::touchpad(m);
+        frame.fill(&pad, m.vertical(0.0, 252.0, PAD_TOP, PAD_BOTTOM));
+        frame.stroke(&pad, m.stroke(SHELL_EDGE, 2.0));
+        if buttons.touchpad {
+            frame.fill(
+                &pad,
+                Color {
+                    a: 0.35,
+                    ..self.accent
+                },
+            );
+            frame.stroke(&pad, m.stroke(self.accent, 4.0));
+        }
+        for point in input.touch.iter().filter(|point| point.active) {
+            let x = 490.0 + 420.0 * f32::from(point.x) / f32::from(TOUCHPAD_WIDTH);
+            let y = 14.0 + 226.0 * f32::from(point.y) / f32::from(TOUCHPAD_HEIGHT);
+            frame.fill(
+                &m.circle(x, y, 26.0),
+                Color {
+                    a: 0.3,
+                    ..self.accent
+                },
+            );
+            frame.fill(&m.circle(x, y, 12.0), self.accent);
+        }
+
+        for index in 0..5u8 {
+            let x = CENTER_X + (f32::from(index) - 2.0) * 21.0;
+            if self.player_leds.is_lit(index) {
+                frame.fill(
+                    &m.circle(x, 270.0, 13.0),
+                    Color {
+                        a: 0.25,
+                        ..Color::WHITE
+                    },
+                );
+                frame.fill(&m.circle(x, 270.0, 5.5), Color::WHITE);
+            } else {
+                frame.fill(&m.circle(x, 270.0, 4.5), LED_OFF);
+            }
+        }
+
+        for (row_y, count) in [(300.0, 6), (322.0, 5)] {
+            for index in 0..count {
+                let x = CENTER_X + (index as f32 - (count - 1) as f32 / 2.0) * 25.0;
+                frame.fill(&m.circle(x, row_y, 6.0), WELL);
+            }
+        }
+
+        let mute = m.centered(CENTER_X, 478.0, 76.0, 24.0, 12.0);
+        let mute_fill = match (buttons.mute, self.mic_led) {
+            (true, _) => self.accent,
+            (false, Some(MicLed::On | MicLed::Pulse)) => MIC_ORANGE,
+            (false, _) => Color::from_rgb8(0x9A, 0xA0, 0xAC),
+        };
+        frame.fill(&mute, mute_fill);
+        frame.fill(&m.circle(CENTER_X, 520.0, 4.0), LED_OFF);
+        frame.fill(&m.centered(CENTER_X, 588.0, 120.0, 10.0, 5.0), WELL);
     }
 
     fn stick(
@@ -625,7 +693,7 @@ impl<Message> canvas::Program<Message> for ControllerView<'_> {
         }
         frame.stroke(&silhouette, m.stroke(Color::from_rgba8(0, 0, 0, 0.6), 2.0));
 
-        let lit = theme::relative_luminance(self.lightbar) > 0.002;
+        let lit = !self.gamepad && theme::relative_luminance(self.lightbar) > 0.002;
         for mirror in [false, true] {
             let strip = mirrored(&LIGHTBAR, mirror);
             let path = Path::new(|b| m.smooth(b, &strip, false));
@@ -656,53 +724,8 @@ impl<Message> canvas::Program<Message> for ControllerView<'_> {
             }
         }
 
-        let pad = Self::touchpad(&m);
-        frame.fill(&pad, m.vertical(0.0, 252.0, PAD_TOP, PAD_BOTTOM));
-        frame.stroke(&pad, m.stroke(SHELL_EDGE, 2.0));
-        if buttons.touchpad {
-            frame.fill(
-                &pad,
-                Color {
-                    a: 0.35,
-                    ..self.accent
-                },
-            );
-            frame.stroke(&pad, m.stroke(self.accent, 4.0));
-        }
-        for point in input.touch.iter().filter(|point| point.active) {
-            let x = 490.0 + 420.0 * f32::from(point.x) / f32::from(TOUCHPAD_WIDTH);
-            let y = 14.0 + 226.0 * f32::from(point.y) / f32::from(TOUCHPAD_HEIGHT);
-            frame.fill(
-                &m.circle(x, y, 26.0),
-                Color {
-                    a: 0.3,
-                    ..self.accent
-                },
-            );
-            frame.fill(&m.circle(x, y, 12.0), self.accent);
-        }
-
-        for index in 0..5u8 {
-            let x = CENTER_X + (f32::from(index) - 2.0) * 21.0;
-            if self.player_leds.is_lit(index) {
-                frame.fill(
-                    &m.circle(x, 270.0, 13.0),
-                    Color {
-                        a: 0.25,
-                        ..Color::WHITE
-                    },
-                );
-                frame.fill(&m.circle(x, 270.0, 5.5), Color::WHITE);
-            } else {
-                frame.fill(&m.circle(x, 270.0, 4.5), LED_OFF);
-            }
-        }
-
-        for (row_y, count) in [(300.0, 6), (322.0, 5)] {
-            for index in 0..count {
-                let x = CENTER_X + (index as f32 - (count - 1) as f32 / 2.0) * 25.0;
-                frame.fill(&m.circle(x, row_y, 6.0), WELL);
-            }
+        if !self.gamepad {
+            self.dualsense_extras(&mut frame, &m, &input);
         }
 
         for (pressed, mirror) in [(buttons.create, false), (buttons.options, true)] {
@@ -725,21 +748,11 @@ impl<Message> canvas::Program<Message> for ControllerView<'_> {
         );
         m.label(
             &mut frame,
-            "PS",
+            if self.gamepad { "H" } else { "PS" },
             (CENTER_X, 388.0),
             24.0,
             self.glyph(buttons.ps),
         );
-
-        let mute = m.centered(CENTER_X, 478.0, 76.0, 24.0, 12.0);
-        let mute_fill = match (buttons.mute, self.mic_led) {
-            (true, _) => self.accent,
-            (false, Some(MicLed::On | MicLed::Pulse)) => MIC_ORANGE,
-            (false, _) => Color::from_rgb8(0x9A, 0xA0, 0xAC),
-        };
-        frame.fill(&mute, mute_fill);
-        frame.fill(&m.circle(CENTER_X, 520.0, 4.0), LED_OFF);
-        frame.fill(&m.centered(CENTER_X, 588.0, 120.0, 10.0, 5.0), WELL);
 
         if self.edge {
             for (pressed, x) in [

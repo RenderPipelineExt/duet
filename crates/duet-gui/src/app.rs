@@ -388,7 +388,7 @@ impl App {
                     .find(|device| device.controller.device().path == path)
                 {
                     device.input = Some(*state);
-                    device.battery = Some(state.battery);
+                    device.battery = state.battery.is_reported().then_some(state.battery);
                 }
                 if selected.as_ref() == Some(&path) {
                     self.record(&state);
@@ -400,7 +400,7 @@ impl App {
                     .iter_mut()
                     .find(|device| device.controller.device().path == path)
                 {
-                    device.battery = Some(battery);
+                    device.battery = battery.is_reported().then_some(battery);
                 }
             }
             Event::OpenWindow => {

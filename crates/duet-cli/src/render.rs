@@ -1,6 +1,8 @@
 use std::fmt::Write;
 
-use duet_core::{Battery, Controller, DeviceInfo, FirmwareInfo, InputState, input::Peripherals};
+use duet_core::{
+    Battery, Controller, DeviceInfo, FirmwareInfo, InputState, Model, input::Peripherals,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -37,17 +39,15 @@ pub fn info(controller: &Controller, state: &InputState) -> String {
         device.path.display()
     );
     let _ = writeln!(out, "  Name         {}", device.name);
+    if let Some(mode) = device.mode {
+        let _ = writeln!(out, "  Mode         {mode}");
+    }
     let _ = writeln!(
         out,
         "  MAC          {}",
         controller.mac().unwrap_or("unknown")
     );
-    let _ = writeln!(
-        out,
-        "  Battery      {}% {}",
-        state.battery.percent,
-        state.battery.state.label()
-    );
+    let _ = writeln!(out, "  Battery      {}", state.battery);
     if let Some(firmware) = controller.firmware() {
         let _ = writeln!(out, "  Firmware     {:#010x}", firmware.firmware_version);
         let _ = writeln!(out, "  Update       {:#06x}", firmware.update_version);
@@ -57,6 +57,9 @@ pub fn info(controller: &Controller, state: &InputState) -> String {
             "  Built        {} {}",
             firmware.build_date, firmware.build_time
         );
+    }
+    if !device.model.is_dualsense() {
+        return out;
     }
     let _ = writeln!(
         out,
@@ -72,28 +75,30 @@ pub fn info(controller: &Controller, state: &InputState) -> String {
     out
 }
 
-pub fn watch_frame(state: &InputState) -> String {
+pub fn watch_frame(state: &InputState, model: Model) -> String {
+    let dualsense = model.is_dualsense();
+    let label = |sony: &'static str, gamepad: &'static str| if dualsense { sony } else { gamepad };
     let buttons = &state.buttons;
     let pressed: Vec<&str> = [
         (buttons.dpad.up(), "↑"),
         (buttons.dpad.down(), "↓"),
         (buttons.dpad.left(), "←"),
         (buttons.dpad.right(), "→"),
-        (buttons.cross, "✕"),
-        (buttons.circle, "○"),
-        (buttons.square, "□"),
-        (buttons.triangle, "△"),
-        (buttons.l1, "L1"),
-        (buttons.r1, "R1"),
-        (buttons.l2, "L2"),
-        (buttons.r2, "R2"),
-        (buttons.l3, "L3"),
-        (buttons.r3, "R3"),
-        (buttons.create, "Create"),
-        (buttons.options, "Options"),
-        (buttons.ps, "PS"),
+        (buttons.cross, label("✕", "A")),
+        (buttons.circle, label("○", "B")),
+        (buttons.square, label("□", "X")),
+        (buttons.triangle, label("△", "Y")),
+        (buttons.l1, label("L1", "LB")),
+        (buttons.r1, label("R1", "RB")),
+        (buttons.l2, label("L2", "LT")),
+        (buttons.r2, label("R2", "RT")),
+        (buttons.l3, label("L3", "LS")),
+        (buttons.r3, label("R3", "RS")),
+        (buttons.create, label("Create", "Select")),
+        (buttons.options, label("Options", "Start")),
+        (buttons.ps, label("PS", "Home")),
         (buttons.touchpad, "Touchpad"),
-        (buttons.mute, "Mute"),
+        (buttons.mute, label("Mute", "Capture")),
         (buttons.left_function, "Fn-L"),
         (buttons.right_function, "Fn-R"),
         (buttons.left_paddle, "Paddle-L"),
@@ -141,8 +146,12 @@ pub fn watch_frame(state: &InputState) -> String {
         "R stick   x {:3}  y {:3}",
         state.right_stick.x, state.right_stick.y
     );
-    let _ = writeln!(out, "L2        {}", bar(state.l2));
-    let _ = writeln!(out, "R2        {}", bar(state.r2));
+    let _ = writeln!(out, "{:<10}{}", label("L2", "LT"), bar(state.l2));
+    let _ = writeln!(out, "{:<10}{}", label("R2", "RT"), bar(state.r2));
+    if !dualsense {
+        let _ = writeln!(out, "Battery   {}", state.battery);
+        return out;
+    }
     let _ = writeln!(
         out,
         "Gyro      {:8.1} {:8.1} {:8.1} °/s",
@@ -155,12 +164,7 @@ pub fn watch_frame(state: &InputState) -> String {
     );
     let _ = writeln!(out, "Touch 1   {}", touch(0));
     let _ = writeln!(out, "Touch 2   {}", touch(1));
-    let _ = writeln!(
-        out,
-        "Battery   {}% {}",
-        state.battery.percent,
-        state.battery.state.label()
-    );
+    let _ = writeln!(out, "Battery   {}", state.battery);
 
     out
 }

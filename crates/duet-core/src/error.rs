@@ -1,12 +1,14 @@
 use std::{io, path::PathBuf};
 
+use crate::device::Model;
+
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("no DualSense controller found")]
+    #[error("no supported controller found")]
     NoController,
-    #[error("no DualSense controller matches `{0}`")]
+    #[error("no supported controller matches `{0}`")]
     ControllerNotFound(String),
     #[error("failed to scan {path}: {source}")]
     Scan { path: PathBuf, source: io::Error },
@@ -18,6 +20,12 @@ pub enum Error {
     Poll(rustix::io::Errno),
     #[error("failed to write output report: {0}")]
     Write(io::Error),
+    #[error("this controller has no rumble motors exposed in its current mode")]
+    NoRumble,
+    #[error("failed to upload rumble effect: {0}")]
+    Rumble(rustix::io::Errno),
+    #[error("the {0} does not support this, it needs a DualSense")]
+    DualSenseOnly(Model),
     #[error("controller disconnected")]
     Disconnected,
     #[error("feature report {report_id:#04x} failed: {source}")]

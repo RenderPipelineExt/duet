@@ -89,12 +89,13 @@ struct Param<'a> {
 
 impl App {
     pub fn view(&self, _: window::Id) -> Element<'_, Message> {
+        let dualsense = self.is_dualsense();
         let page = match self.page {
-            Page::Overview => self.overview(),
-            Page::Lighting => self.lighting(),
-            Page::Triggers => self.triggers(),
+            Page::Lighting if dualsense => self.lighting(),
+            Page::Triggers if dualsense => self.triggers(),
+            Page::Motion if dualsense => self.motion(),
+            Page::Lighting | Page::Triggers | Page::Motion | Page::Overview => self.overview(),
             Page::Haptics => self.haptics(),
-            Page::Motion => self.motion(),
             Page::Settings => self.settings_page(),
         };
 
@@ -186,30 +187,45 @@ impl App {
             );
         }
 
+        let mut pages = column![
+            text("duet").size(30).font(theme::FONT_DISPLAY),
+            space().height(18),
+            status,
+            space().height(22),
+            nav("Overview", Page::Overview),
+        ]
+        .spacing(4);
+        pages = if self.is_dualsense() {
+            pages.extend([
+                nav("Lighting", Page::Lighting).into(),
+                nav("Triggers", Page::Triggers).into(),
+                nav("Rumble & audio", Page::Haptics).into(),
+                nav("Motion & touch", Page::Motion).into(),
+            ])
+        } else {
+            pages.push(nav("Rumble", Page::Haptics))
+        };
+
         container(
-            column![
-                text("duet").size(30).font(theme::FONT_DISPLAY),
-                space().height(18),
-                status,
-                space().height(22),
-                nav("Overview", Page::Overview),
-                nav("Lighting", Page::Lighting),
-                nav("Triggers", Page::Triggers),
-                nav("Rumble & audio", Page::Haptics),
-                nav("Motion & touch", Page::Motion),
-                nav("Settings", Page::Settings),
-                space().height(Fill),
-                text(format!("v{}", env!("CARGO_PKG_VERSION")))
-                    .size(12)
-                    .color(theme::MIST),
-            ]
-            .spacing(4)
-            .padding([28, 18]),
+            pages
+                .push(nav("Settings", Page::Settings))
+                .push(space().height(Fill))
+                .push(
+                    text(format!("v{}", env!("CARGO_PKG_VERSION")))
+                        .size(12)
+                        .color(theme::MIST),
+                )
+                .padding([28, 18]),
         )
         .width(220)
         .height(Fill)
         .style(theme::sidebar)
         .into()
+    }
+
+    fn is_dualsense(&self) -> bool {
+        self.device()
+            .is_some_and(|device| device.controller.device().model.is_dualsense())
     }
 
     fn accent(&self) -> Color {
@@ -222,7 +238,7 @@ impl App {
                 heading("Waiting for a controller"),
                 container(
                     column![
-                        text("Connect your DualSense with a USB cable, or pair it over Bluetooth.")
+                        text("Connect your DualSense or 8BitDo controller with a USB cable, its 2.4 GHz adapter, or Bluetooth.")
                             .size(17)
                             .color(theme::TEXT),
                         text("duet picks it up automatically and applies your saved settings.")
@@ -242,6 +258,7 @@ impl App {
 
         let info = device.controller.device();
         let battery = device.battery.unwrap_or_default();
+        let unreported = device.battery.is_none() && !info.model.is_dualsense();
         let peripherals = device
             .input
             .map(|input| input.peripherals)
@@ -260,7 +277,14 @@ impl App {
             ]
             .spacing(4)
             .width(Fill),
-            pill(
+            pill(if unreported {
+                row![
+                    battery_icon(None, 20),
+                    text("Battery not reported").size(14).color(theme::MIST),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center)
+            } else {
                 row![
                     battery_icon(device.battery, 20),
                     text(format!("{}%", battery.percent)).size(15),
@@ -268,7 +292,7 @@ impl App {
                 ]
                 .spacing(8)
                 .align_y(Alignment::Center)
-            ),
+            }),
         ]
         .align_y(Alignment::Center)
         .spacing(16);
@@ -281,6 +305,7 @@ impl App {
                 mic_led: self.settings.mic_led,
                 accent: self.accent(),
                 edge: info.model == duet_core::Model::DualSenseEdge,
+                gamepad: !info.model.is_dualsense(),
             })
             .width(Fill)
             .height(380),
@@ -292,30 +317,44 @@ impl App {
             0..=20 if battery.state == ChargingState::Discharging => theme::DANGER,
             _ => self.accent(),
         };
-        let battery_panel = panel(
-            "Battery",
-            column![
-                row![
-                    text(battery.percent.to_string())
-                        .size(40)
-                        .font(theme::FONT_DISPLAY),
-                    text("%").size(18).color(theme::MIST),
-                    space().width(Fill),
-                    battery_icon(device.battery, 32),
+        let battery_panel = if unreported {
+            panel(
+                "Battery",
+                column![
+                    battery_icon(None, 32),
+                    text("This controller doesn't report its battery in this mode.").size(14),
+                    text("Controllers with a Switch mode report it there.")
+                        .size(14)
+                        .color(theme::MIST),
                 ]
-                .align_y(Alignment::Center)
-                .spacing(4),
-                progress_bar(0.0..=100.0, f32::from(battery.percent))
-                    .girth(6)
-                    .style(move |_: &Theme| progress_bar::Style {
-                        background: theme::TRACK.into(),
-                        bar: battery_color.into(),
-                        border: iced::Border::default().rounded(3),
-                    }),
-                text(battery.state.label()).size(14).color(theme::MIST),
-            ]
-            .spacing(12),
-        );
+                .spacing(12),
+            )
+        } else {
+            panel(
+                "Battery",
+                column![
+                    row![
+                        text(battery.percent.to_string())
+                            .size(40)
+                            .font(theme::FONT_DISPLAY),
+                        text("%").size(18).color(theme::MIST),
+                        space().width(Fill),
+                        battery_icon(device.battery, 32),
+                    ]
+                    .align_y(Alignment::Center)
+                    .spacing(4),
+                    progress_bar(0.0..=100.0, f32::from(battery.percent))
+                        .girth(6)
+                        .style(move |_: &Theme| progress_bar::Style {
+                            background: theme::TRACK.into(),
+                            bar: battery_color.into(),
+                            border: iced::Border::default().rounded(3),
+                        }),
+                    text(battery.state.label()).size(14).color(theme::MIST),
+                ]
+                .spacing(12),
+            )
+        };
 
         let plugged = |value: bool| {
             if value {
@@ -324,30 +363,53 @@ impl App {
                 "Not plugged in"
             }
         };
-        let connection_panel = panel(
-            "Connection",
-            column![
-                fact("Link", info.transport.to_string()),
-                fact("Device", info.path.display().to_string()),
-                fact("Headset", plugged(peripherals.headphones).to_owned()),
-                fact("Microphone", plugged(peripherals.microphone).to_owned()),
-            ]
-            .spacing(8),
-        );
+        let mut connection = column![
+            fact("Link", info.transport.to_string()),
+            fact("Device", info.path.display().to_string()),
+        ]
+        .spacing(8);
+        if info.model.is_dualsense() {
+            connection = connection
+                .push(fact("Headset", plugged(peripherals.headphones).to_owned()))
+                .push(fact(
+                    "Microphone",
+                    plugged(peripherals.microphone).to_owned(),
+                ));
+        }
+        let connection_panel = panel("Connection", connection);
 
-        let firmware_panel = panel(
-            "Firmware",
-            match device.controller.firmware() {
-                Some(firmware) => column![
-                    fact("Version", format!("{:#010x}", firmware.firmware_version)),
-                    fact("Update", format!("{:#06x}", firmware.update_version)),
-                    fact("Hardware", format!("{:#010x}", firmware.hardware_version)),
-                    fact("Built", firmware.build_date.clone()),
+        let firmware_panel = match info.mode {
+            Some(mode) => panel(
+                "Controller",
+                column![
+                    fact("Name", info.name.clone()),
+                    fact("Mode", mode.to_string()),
+                    fact(
+                        "Rumble",
+                        if device.controller.can_rumble() {
+                            "Supported"
+                        } else {
+                            "Not in this mode"
+                        }
+                        .to_owned()
+                    ),
                 ]
                 .spacing(8),
-                None => column![text("Not reported by this controller").color(theme::MIST)],
-            },
-        );
+            ),
+            None => panel(
+                "Firmware",
+                match device.controller.firmware() {
+                    Some(firmware) => column![
+                        fact("Version", format!("{:#010x}", firmware.firmware_version)),
+                        fact("Update", format!("{:#06x}", firmware.update_version)),
+                        fact("Hardware", format!("{:#010x}", firmware.hardware_version)),
+                        fact("Built", firmware.build_date.clone()),
+                    ]
+                    .spacing(8),
+                    None => column![text("Not reported by this controller").color(theme::MIST)],
+                },
+            ),
+        };
 
         column![
             header,
@@ -657,7 +719,11 @@ impl App {
                     )
                     .style(theme::chip(self.rumbling))
                     .padding([8, 16])
-                    .on_press_maybe(self.device().map(|_| Message::RumbleToggle)),
+                    .on_press_maybe(
+                        self.device()
+                            .filter(|device| device.controller.can_rumble())
+                            .map(|_| Message::RumbleToggle),
+                    ),
                     text("Stops by itself after 10 seconds.")
                         .size(13)
                         .color(theme::MIST),
@@ -738,6 +804,10 @@ impl App {
             ]
             .spacing(14),
         );
+
+        if !self.is_dualsense() {
+            return column![heading("Rumble"), rumble].spacing(20).into();
+        }
 
         column![heading("Rumble & audio"), rumble, strength, audio]
             .spacing(20)
