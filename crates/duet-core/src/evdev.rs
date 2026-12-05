@@ -273,10 +273,7 @@ impl Evdev {
             .read(true)
             .write(true)
             .open(path)
-            .map_err(|source| Error::Open {
-                path: path.to_owned(),
-                source,
-            })?;
+            .map_err(|source| Error::open(path, source))?;
 
         let abs_bits = read_bits(&sysfs.join("capabilities/abs"));
         let ff_bits = read_bits(&sysfs.join("capabilities/ff"));

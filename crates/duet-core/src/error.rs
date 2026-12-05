@@ -1,4 +1,7 @@
-use std::{io, path::PathBuf};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use crate::device::Model;
 
@@ -14,6 +17,10 @@ pub enum Error {
     Scan { path: PathBuf, source: io::Error },
     #[error("failed to open {path}: {source}")]
     Open { path: PathBuf, source: io::Error },
+    #[error(
+        "no permission to open {0}: install duet's udev rule (70-duet.rules), then reconnect the controller"
+    )]
+    PermissionDenied(PathBuf),
     #[error("failed to read input report: {0}")]
     Read(io::Error),
     #[error("failed to wait for input report: {0}")]
@@ -79,4 +86,16 @@ pub enum Error {
     Bluez(#[from] zbus::Error),
     #[error("listing BlueZ devices failed: {0}")]
     BluezObjects(#[from] zbus::fdo::Error),
+}
+
+impl Error {
+    pub(crate) fn open(path: &Path, source: io::Error) -> Self {
+        match source.kind() {
+            io::ErrorKind::PermissionDenied => Self::PermissionDenied(path.to_owned()),
+            _ => Self::Open {
+                path: path.to_owned(),
+                source,
+            },
+        }
+    }
 }
