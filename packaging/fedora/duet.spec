@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           duet
-Version:        0.2.0
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        Manage Sony DualSense and 8BitDo controllers on Linux
 License:        GPL-3.0-or-later
@@ -83,6 +83,9 @@ cargo test --offline --locked --release --workspace
 %{_datadir}/fish/vendor_completions.d/duet.fish
 
 %changelog
+* Sat Dec 05 2026 duet contributors - 0.2.1-1
+- Give the logged-in user access to 8BitDo and Switch Pro input devices
+
 * Sat Dec 05 2026 duet contributors - 0.2.0-1
 - Support 8BitDo controllers in X, D and Switch modes
 

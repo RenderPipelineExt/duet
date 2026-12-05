@@ -1015,7 +1015,7 @@ checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
 
 [[package]]
 name = "duet-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "duet-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "crc32fast",
  "dirs 7.0.0",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "duet-gui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "duet-core",
  "freedesktop-icons",
