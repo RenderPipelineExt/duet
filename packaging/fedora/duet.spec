@@ -1,9 +1,9 @@
 %global debug_package %{nil}
 
 Name:           duet
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
-Summary:        Manage Sony DualSense controllers on Linux
+Summary:        Manage Sony DualSense and 8BitDo controllers on Linux
 License:        GPL-3.0-or-later
 Source0:        %{name}-%{version}.tar.gz
 Source1:        %{name}-%{version}-vendor.tar.gz
@@ -27,8 +27,9 @@ Recommends:     rsms-inter-fonts
 duet shows everything a DualSense or DualSense Edge reports over USB or
 Bluetooth: buttons, sticks, triggers, motion, touchpad and battery. It sets
 the light bar, player LEDs, adaptive trigger effects, rumble, audio and mic
-LED, and keeps a tray icon with the battery level. Includes a command line
-tool and a desktop app.
+LED, and keeps a tray icon with the battery level. 8BitDo controllers work
+too, with live input, rumble and battery where the driver reports it.
+Includes a command line tool and a desktop app.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -82,5 +83,8 @@ cargo test --offline --locked --release --workspace
 %{_datadir}/fish/vendor_completions.d/duet.fish
 
 %changelog
+* Sat Dec 05 2026 duet contributors - 0.2.0-1
+- Support 8BitDo controllers in X, D and Switch modes
+
 * Thu Dec 03 2026 duet contributors - 0.1.0-1
 - Initial package

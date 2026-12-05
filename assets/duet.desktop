@@ -2,10 +2,10 @@
 Type=Application
 Name=duet
 GenericName=Controller manager
-Comment=See and change your DualSense controller's lights, triggers and battery
+Comment=See and change your DualSense or 8BitDo controller's lights, triggers, rumble and battery
 Exec=duet-gui
 Icon=duet
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=dualsense;ps5;controller;gamepad;playstation;battery;lightbar;
+Keywords=dualsense;ps5;8bitdo;controller;gamepad;playstation;battery;lightbar;
 StartupWMClass=duet

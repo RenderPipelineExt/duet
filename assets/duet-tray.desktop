@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=duet tray
-Comment=DualSense battery and settings in the system tray
+Comment=Controller battery and settings in the system tray
 Exec=duet-gui --tray
 Icon=duet
 Terminal=false

@@ -25,7 +25,7 @@ pub fn set_enabled(enabled: bool) -> io::Result<()> {
     fs::write(
         path,
         format!(
-            "[Desktop Entry]\nType=Application\nName=duet tray\nComment=DualSense battery and settings in the system tray\nExec={exec} --tray\nIcon=duet\nTerminal=false\nX-GNOME-Autostart-enabled={enabled}\nHidden={}\n",
+            "[Desktop Entry]\nType=Application\nName=duet tray\nComment=Controller battery and settings in the system tray\nExec={exec} --tray\nIcon=duet\nTerminal=false\nX-GNOME-Autostart-enabled={enabled}\nHidden={}\n",
             !enabled
         ),
     )
